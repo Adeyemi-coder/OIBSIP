@@ -1,7 +1,8 @@
+/* TaskPulse - sound.css (your sound dock styles, fixed and extended) */
 .sound-dock {
   position: fixed;
   right: 22px;
-  bottom: 22px;
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
   z-index: 60;
   font: inherit;
 }
@@ -15,25 +16,31 @@
   border: 1px solid rgba(148,163,184,.35);
   background: rgba(15,23,42,.75);
   color: #e2e8f0;
+  font: inherit;
+  font-size: 14px;
   cursor: pointer;
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   transition: transform .18s, background .18s;
 }
 .sound-toggle:hover { transform: translateY(-1px); background: rgba(15,23,42,.9); }
+.sound-toggle:focus-visible, .sound-chip:focus-visible, .sound-off:focus-visible, .sound-close:focus-visible {
+  outline: 2px solid #60a5fa; outline-offset: 2px;
+}
 
-.sound-dock.is-playing .sound-glyph {
-  animation: pulse 1.6s ease-in-out infinite;
-}
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50%      { opacity: .35; }
-}
+/* renamed from "pulse" so it can't clash with another animation of that name */
+.sound-dock.is-playing .sound-glyph { animation: soundPulse 1.6s ease-in-out infinite; }
+@keyframes soundPulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .sound-dock.is-playing .sound-glyph { animation: none; } }
+body[data-motion="off"] .sound-dock.is-playing .sound-glyph { animation: none; }
 
 .sound-panel {
   position: absolute;
   right: 0;
   bottom: calc(100% + 10px);
-  width: 280px;
+  width: min(300px, calc(100vw - 44px));
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
   padding: 14px;
   border-radius: 16px;
   background: rgba(15,23,42,.95);
@@ -44,61 +51,50 @@
   transform: scale(.92) translateY(8px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity .18s, transform .18s;
+  visibility: hidden;
+  transition: opacity .18s, transform .18s, visibility 0s linear .18s;
 }
 .sound-dock.open .sound-panel {
   opacity: 1;
   transform: none;
   pointer-events: auto;
+  visibility: visible;
+  transition: opacity .18s, transform .18s;
 }
 
-.sound-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
-}
-.sound-close {
-  background: none;
-  border: none;
-  color: inherit;
-  font-size: 20px;
-  cursor: pointer;
-  line-height: 1;
-}
+.sound-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.sound-close { background: none; border: none; color: inherit; font-size: 22px; cursor: pointer; line-height: 1; padding: 0 4px; }
 
-.sound-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-  margin-bottom: 12px;
-}
+.sound-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
 .sound-chip {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  align-items: center;
-  padding: 10px 6px;
-  border-radius: 12px;
+  display: flex; flex-direction: column; gap: 2px; align-items: center;
+  padding: 10px 6px; border-radius: 12px;
   border: 1px solid rgba(148,163,184,.25);
   background: rgba(30,41,59,.55);
-  color: inherit;
-  cursor: pointer;
-  font-size: 12px;
+  color: inherit; font: inherit; font-size: 12px; cursor: pointer;
   transition: all .15s;
 }
+.sound-chip:hover { background: rgba(51,65,85,.7); }
 .sound-chip .ic { font-size: 18px; }
-.sound-chip[aria-pressed="true"] {
-  border-color: #60a5fa;
-  background: rgba(96,165,250,.18);
-  box-shadow: 0 0 0 1px #60a5fa inset;
-}
+.sound-chip[aria-pressed="true"] { border-color: #60a5fa; background: rgba(96,165,250,.18); box-shadow: 0 0 0 1px #60a5fa inset; }
 
-.sound-vol {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  color: #94a3b8;
+.sound-vol { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #94a3b8; margin-bottom: 12px; }
+.sound-vol-row { display: flex; justify-content: space-between; }
+.sound-vol output { font-variant-numeric: tabular-nums; color: #e2e8f0; }
+.sound-vol input[type=range] { width: 100%; accent-color: #60a5fa; cursor: pointer; }
+
+.sound-off {
+  width: 100%; padding: 9px 12px; border-radius: 12px;
+  border: 1px solid rgba(248,113,113,.5); background: rgba(248,113,113,.12);
+  color: #fecaca; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
 }
-.sound-vol input[type=range] { width: 100%; accent-color: #60a5fa; }
+.sound-off:hover:not(:disabled) { background: rgba(248,113,113,.22); }
+.sound-off:disabled { opacity: .4; cursor: not-allowed; }
+
+@media print { .sound-dock { display: none; } }
+
+/* focus-sound.js additions */
+.sound-status { margin: 0 0 10px; padding: 8px 10px; border-radius: 10px; font-size: 12px; color: #fecaca; background: rgba(248,113,113,.12); }
+.sound-status[hidden] { display: none; }
+.sound-chip.is-loading { opacity: .6; }
+.sound-chip.is-loading .ic { animation: soundPulse 1s ease-in-out infinite; }
