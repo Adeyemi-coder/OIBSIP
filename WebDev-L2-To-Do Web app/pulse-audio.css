@@ -1,0 +1,72 @@
+/* TaskPulse - pulse-audio.css (load after sound.css) */
+.pa-section { 
+  margin-top: 14px; 
+  padding-top: 12px; 
+  border-top: 1px solid var(--input-border); 
+}
+
+.pa-title { 
+  margin-bottom: 8px; 
+  font-size: 11px; 
+  font-weight: 700; 
+  letter-spacing: .08em; 
+  text-transform: uppercase; 
+  color: var(--ink-soft); 
+}
+
+.pa-row { 
+  display: flex; 
+  align-items: center; 
+  justify-content: space-between; 
+  gap: 12px; 
+  margin: 8px 0; 
+  font-size: 13px; 
+  color: var(--ink);
+  cursor: pointer; 
+}
+
+.pa-row small { 
+  display: block; 
+  margin-top: 2px; 
+  font-size: 11px; 
+  line-height: 1.35; 
+  color: var(--ink-soft); 
+}
+
+.pa-row input { 
+  flex: none; 
+  width: 18px; 
+  height: 18px; 
+  accent-color: var(--accent); 
+  cursor: pointer; 
+}
+
+.pa-meter { 
+  height: 6px; 
+  margin-top: 10px; 
+  border-radius: 99px; 
+  overflow: hidden; 
+  background: var(--input-border); 
+}
+
+/* Kept the green->orange->red gradient because it represents "Day Load" universally, 
+   but the base track uses your theme's border color. */
+.pa-meter i { 
+  display: block; 
+  width: 0; 
+  height: 100%; 
+  border-radius: inherit; 
+  background: linear-gradient(90deg, #22c55e, #f59e0b, #ef4444); 
+  transition: width .8s ease; 
+}
+
+.pa-state { 
+  margin: 8px 0 0; 
+  font-size: 12px; 
+  line-height: 1.4; 
+  color: var(--ink-soft); 
+}
+
+@media (prefers-reduced-motion: reduce) { 
+  .pa-meter i { transition: none; } 
+}
