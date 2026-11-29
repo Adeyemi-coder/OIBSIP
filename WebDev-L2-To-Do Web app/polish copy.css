@@ -1,0 +1,136 @@
+/* ==========================================================================
+   TaskPulse - polish.css
+   Load LAST (after style.css and every other stylesheet). It changes nothing in your
+   code: it fixes spacing, tidies alignment and adds motion. Delete this file to undo it all.
+   ========================================================================== */
+
+:root {
+  --col: 880px;               /* one shared content column: header, pulse, quick add, filters */
+  --stack: 16px;              /* vertical rhythm between stacked blocks */
+  --glass: color-mix(in srgb, var(--card-bg) 80%, transparent);
+  --glass-strong: color-mix(in srgb, var(--card-bg) 90%, transparent);
+}
+
+::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+html { scrollbar-width: thin; scrollbar-color: var(--input-border) transparent; scroll-padding-top: 96px; }
+
+/* ---------- 1. Spacing and alignment ---------- */
+.app-main { padding-top: 44px; }
+.view-head { margin-bottom: 24px; }
+.view-greeting { margin-bottom: 8px; }
+.view-title { padding-bottom: 2px; letter-spacing: -0.035em; }
+
+/* clock + day picker: centred as one row, same height */
+.header-actions { justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.header-actions .date-nav { margin-top: 0; }
+.live-clock { height: 44px; }
+
+/* everything under the header shares one centred column */
+.quick-add, .nowbar, .carry-banner, .pulse, .filter-bar, .toolbar { max-width: var(--col); margin-left: auto; margin-right: auto; }
+.pulse { margin-top: 20px; margin-bottom: var(--stack); }
+.quick-add { margin-bottom: 4px; }
+.quick-chips { min-height: 24px; margin-top: 8px; }
+.nowbar, .carry-banner { margin-bottom: var(--stack); }
+
+.filter-bar { justify-content: center; margin-top: 12px; margin-bottom: 0; }
+.toolbar { margin-top: 12px; margin-bottom: 4px; padding: 14px 16px; background: var(--glass); border: 1px solid var(--card-border);
+  border-radius: var(--r-lg); box-shadow: var(--shadow-sm); animation: dropIn 0.28s var(--ease-out); }
+
+/* no giant empty gap when nothing is pinned */
+.board:empty, #board:empty { display: none; }
+.board { padding-top: 40px; }
+.canvas-empty { margin-top: 8px; }
+
+/* ---------- 2. Glass and depth ---------- */
+.pulse, .date-nav, .live-clock, .now-cell, .dash-card, .card {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
+}
+.quick-box { background: var(--glass-strong); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.pulse { border-color: var(--card-border); box-shadow: var(--shadow-sm); }
+.pulse-head:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.topnav a[aria-current="page"] { box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--ink) 55%, transparent); }
+.canvas-empty { background: var(--glass); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+
+/* gradient headline */
+.view-title {
+  background: linear-gradient(100deg, var(--ink) 55%, var(--accent));
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+
+/* primary buttons: soft gradient + light sweep */
+.btn { position: relative; overflow: hidden; }
+.btn-primary { background: linear-gradient(135deg, color-mix(in srgb, var(--accent-solid) 82%, #fff), var(--accent-solid)); }
+.btn-primary::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-130%);
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.38) 50%, transparent 62%);
+}
+.btn-primary:not(:disabled):hover::after { transform: translateX(130%); transition: transform 0.7s var(--ease-out); }
+.btn:active:not(:disabled), .icon-btn:active { transform: scale(0.95); }
+.topnav a:active { transform: scale(0.96); }
+
+/* ---------- 3. Motion ---------- */
+@keyframes riseIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes dropIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes navDrop { from { opacity: 0; transform: translateY(-22px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes navRise { from { opacity: 0; transform: translateY(26px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes auroraDrift { from { transform: translate3d(-3%, -2%, 0) scale(1); } to { transform: translate3d(3%, 2%, 0) scale(1.08); } }
+@keyframes breathe {
+  0%, 100% { box-shadow: 0 8px 20px -10px var(--accent-solid), 0 0 0 0 color-mix(in srgb, var(--accent-solid) 0%, transparent); }
+  50%      { box-shadow: 0 8px 20px -10px var(--accent-solid), 0 0 0 6px color-mix(in srgb, var(--accent-solid) 22%, transparent); }
+}
+@keyframes pinBob { 0%, 100% { transform: translateY(0) rotate(-8deg); } 50% { transform: translateY(-9px) rotate(6deg); } }
+@keyframes toneGlow {
+  0%, 100% { box-shadow: var(--shadow-sm), 0 0 0 0 color-mix(in srgb, var(--tone) 0%, transparent); }
+  50%      { box-shadow: var(--shadow-sm), 0 0 0 5px color-mix(in srgb, var(--tone) 22%, transparent); }
+}
+
+/* a slow, soft colour glow behind the page (skipped for Cork and the 3D environments) */
+body:not([data-env]):not([data-theme="cork"])::before {
+  content: ""; position: fixed; inset: -20%; z-index: -1; pointer-events: none; filter: blur(50px);
+  background:
+    radial-gradient(40% 36% at 18% 22%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%),
+    radial-gradient(34% 32% at 82% 18%, color-mix(in srgb, var(--accent-solid) 16%, transparent), transparent 70%),
+    radial-gradient(42% 38% at 60% 85%, color-mix(in srgb, var(--stat) 10%, transparent), transparent 70%);
+  animation: auroraDrift 26s ease-in-out infinite alternate;
+}
+
+/* staggered entrance whenever a screen opens */
+.view:not([hidden]) :is(.view-greeting, .view-title, .view-sub, .header-actions, .pulse, .quick-add, .nowbar, .carry-banner, .filter-bar, .dashboard-grid, .report-layout, .form-layout, .week-backlog, .week-grid) {
+  animation: riseIn 0.6s var(--ease-out) backwards;
+}
+.view:not([hidden]) .view-greeting  { animation-delay: 0s; }
+.view:not([hidden]) .view-title     { animation-delay: 0.06s; }
+.view:not([hidden]) .view-sub       { animation-delay: 0.1s; }
+.view:not([hidden]) .header-actions { animation-delay: 0.14s; }
+.view:not([hidden]) .pulse          { animation-delay: 0.2s; }
+.view:not([hidden]) .quick-add      { animation-delay: 0.26s; }
+.view:not([hidden]) .nowbar, .view:not([hidden]) .carry-banner { animation-delay: 0.3s; }
+.view:not([hidden]) .filter-bar     { animation-delay: 0.34s; }
+.view:not([hidden]) .dashboard-grid, .view:not([hidden]) .form-layout, .view:not([hidden]) .week-backlog { animation-delay: 0.2s; }
+.view:not([hidden]) .report-layout, .view:not([hidden]) .week-grid { animation-delay: 0.3s; }
+
+.topbar { animation: navDrop 0.7s var(--spring) backwards; }
+.quick-box .btn-primary:not(:disabled) { animation: breathe 2.8s ease-in-out infinite; }
+.view:not([hidden]) .pulse[data-tone="critical"] { animation: riseIn 0.6s var(--ease-out) 0.2s backwards, toneGlow 1.8s ease-in-out 0.8s infinite; }
+
+/* the empty board gets a bobbing pin */
+.canvas-empty::before { content: "📌"; display: block; margin-bottom: 6px; font-size: 2.2rem; transform-origin: 50% 100%; animation: pinBob 3s ease-in-out infinite; }
+
+/* ---------- 4. Phones: keep floating things clear of the bottom nav ---------- */
+@media (max-width: 760px) {
+  .app-main { padding-top: 24px; }
+  .topbar { animation-name: navRise; }
+  .filter-bar { margin-top: 8px; }
+  .sound-dock { right: 14px; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+  .toast-region { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ---------- 5. Respect reduced motion and your Animation setting ---------- */
+@media (prefers-reduced-motion: reduce) {
+  body[data-motion="auto"]::before { animation: none; }
+  body[data-motion="auto"] .canvas-empty::before { animation: none; }
+}
+body[data-motion="off"]::before, body[data-motion="off"] .canvas-empty::before { animation: none !important; }
+body[data-motion="off"] .topbar, body[data-motion="off"] .quick-box .btn-primary,
+body[data-motion="off"] .pulse, body[data-motion="off"] .toolbar { animation: none !important; }

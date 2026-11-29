@@ -1,0 +1,13 @@
+/* TaskPulse - share.css */
+.btn-wa { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; background: #25d366; color: #052e16; font-weight: 700; cursor: pointer; }
+.btn-wa:hover { background: #1fbd5b; }
+.btn-wa:focus-visible { outline: 2px solid #052e16; outline-offset: 2px; }
+.share-dialog .dialog-body { max-height: min(70vh, 640px); overflow-y: auto; }
+.share-privacy { margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; font-size: 13px; background: rgba(245, 158, 11, .15); border: 1px solid rgba(245, 158, 11, .45); }
+.share-privacy[hidden] { display: none; }
+.share-opts { display: grid; gap: 6px; margin-bottom: 12px; }
+#share-text { width: 100%; min-height: 220px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.45; white-space: pre-wrap; }
+.share-count { margin: 4px 2px 12px; font-size: 12px; opacity: .65; text-align: right; }
+.share-hint { margin: 6px 2px 0; font-size: 12px; opacity: .75; }
+.share-hint[data-error="1"] { color: #ef4444; opacity: 1; }
+@media print { .btn-wa { display: none; } }

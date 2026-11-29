@@ -2,12 +2,15 @@
  * TaskPulse - upgrade.js
  * Loads AFTER app.js. Adds, without touching your existing code:
  *  1. Filters dropdown (declutters the board)
- *  2. Everyday / Healthcare mode (wording + features switch)
+ *  2. Flow / Healthcare mode (wording + features switch)
  *  3. Click a note -> read-only preview first; Edit opens the editor
  *  4. Auto-refresh of "Late" badges
  */
 (() => {
   "use strict";
+
+  // The name of the general-use mode. Change it here and it updates everywhere.
+  const GENERAL_NAME = "Flow";
 
   const isGeneral = () => settings.mode !== "clinical";
   const setText = (node, text) => { if (node && node.textContent !== text) node.textContent = text; };
@@ -55,7 +58,7 @@
     clearBtn.hidden = n === 0;
   }
 
-  /* ---------------- 2. Everyday / Healthcare mode ---------------- */
+  /* ---------------- 2. Flow / Healthcare mode ---------------- */
   const HINT_CLINICAL = "Add details inline:  !  STAT   ·   #clinical   ·   @14:00-15:00   ·   >Sam   ·   [Bed 4]   ·   tomorrow  +2d  ~fri";
   const HINT_GENERAL = "Add details inline:  !  Urgent   ·   #work   ·   @14:00-15:00   ·   >Sam   ·   [Client]   ·   tomorrow  +2d  ~fri";
 
@@ -119,7 +122,7 @@
   window.renderBoard = function () { baseRenderBoard(); decorate(); };
   window.renderAll = function () { baseRenderAll(); decorate(); };
 
-  // Plain-text report: Everyday wording, no shift line.
+  // Plain-text report: general-mode wording, no shift line.
   const baseReport = store.generateHandoverReport.bind(store);
   store.generateHandoverReport = (opts = {}) => {
     if (!isGeneral()) return baseReport(opts);
@@ -142,7 +145,7 @@
   modeSection.innerHTML =
     '<h3>Mode</h3>' +
     '<div class="seg" id="mode-seg" role="radiogroup" aria-label="App mode">' +
-    '<button type="button" role="radio" data-mode="general">Everyday</button>' +
+    `<button type="button" role="radio" data-mode="general">${GENERAL_NAME}</button>` +
     '<button type="button" role="radio" data-mode="clinical">Healthcare</button></div>' +
     '<p class="meta-line" id="mode-note"></p>';
   $("settings-dialog").querySelector(".settings-form").prepend(modeSection);
@@ -160,7 +163,7 @@
       '<div class="dialog-head"><h2 id="mode-dialog-title">How will you use TaskPulse?</h2></div>' +
       '<div class="dialog-body"><p class="meta-line">Pick the closest fit. You can change it any time in Settings.</p>' +
       '<div class="mode-cards">' +
-      '<button type="button" class="mode-card" data-pick="general"><b>Everyday</b><small>Freelancers, students and anyone planning their day. Urgent flag, projects &amp; clients, daily summary.</small></button>' +
+      `<button type="button" class="mode-card" data-pick="general"><b>${GENERAL_NAME}</b><small>Freelancers, students and anyone planning their day. Urgent flag, projects &amp; clients, daily summary.</small></button>` +
       '<button type="button" class="mode-card" data-pick="clinical"><b>Healthcare</b><small>Nurses and clinicians. STAT priority, ward/bed context, Clinical category and shift handover.</small></button>' +
       '</div></div>';
     document.body.append(dlg);
