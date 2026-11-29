@@ -254,6 +254,7 @@
   function update(dt) {
     world.time += dt;
     for (const p of world.people) {
+      if (reduced()) { p.sitT = p.state === "sit" ? 1 : 0; p.yaw = FACE_YAW[p.face] ?? p.yaw; }
       p.t += dt;
       if (p.state === "walk" || p.state === "leave") {
         const speed = (p.run || p.task.isStat ? 4.6 : 2.9) * world.speed;
@@ -300,10 +301,10 @@
     const { def, items } = world, S = def.unit, out = [];
     // ground "table" the room sits on
     const W = def.cols * S, D = def.rows * S;
-    out.push(partDraw({ s: "box", p: [W / 2, -0.15, D / 2], d: [W + 40, 0.3, D + 40], c: def.ground || "#262d3a", pat: 0 }, 0, 0, 0));
+    out.push(partDraw({ s: "box", p: [W / 2, -0.21, D / 2], d: [W + 120, 0.3, D + 120], c: def.ground || "#262d3a", pat: 0, noShadow: true }, 0, 0, 0));
     // floor
     const fl = def.floor || {};
-    out.push(partDraw({ s: "box", p: [W / 2, -0.03, D / 2], d: [W, 0.06, D], c: fl.color || "#b9c2cf", pat: fl.pattern ?? 1, spec: fl.spec || 0.05 }, 0, 0, 0));
+    out.push(partDraw({ s: "box", p: [W / 2, -0.03, D / 2], d: [W, 0.06, D], c: fl.color || "#b9c2cf", pat: fl.pattern ?? 1, spec: fl.spec || 0.05, noShadow: true }, 0, 0, 0));
     for (const it of items) {
       const t = def.types[it.type]; if (!t?.parts) continue;
       let parts = [];
@@ -345,7 +346,7 @@
         push(place(cur, a, 0, H, color)); cur = b;
         push(place(a, b, 0, sill, color)); push(place(a, b, top, H, color));
         const fr = 0.06;
-        const frame = (x0, x1, y0, y1) => push(place(x0, x1, y0, y1, trim, { d: undefined }));
+        const frame = (x0, x1, y0, y1) => push(place(x0, x1, y0, y1, trim));
         if (!o.door) frame(a, b, sill - fr, sill), frame(a, b, top, top + fr);      // sill + head
         frame(a, a + fr, sill, top); frame(b - fr, b, sill, top);                    // jambs
         if (!o.door) {                                                                // glass + mullion
@@ -384,12 +385,12 @@
     const sc = day > 0.02 ? 2.3 * Math.pow(day, 1.2) : 0;
     let dir = [hx * Math.cos(elev), Math.sin(elev), hz * Math.cos(elev)];
     let col = [0, 1, 2].map((i) => lerp(warm[i], white[i], k) * sc);
-    if (day <= 0.02) { dir = [-0.35, 0.8, -0.45]; col = [0.16, 0.2, 0.34]; }
+    if (day <= 0.02) { dir = [-0.35, 0.8, -0.45]; col = [0.28, 0.34, 0.55]; }
     const night = 1 - day;
     return {
       hour, day, night, sun: { dir, col },
-      sky: [lerp(0.2, 0.48, day), lerp(0.24, 0.55, day), lerp(0.4, 0.68, day)],
-      ground: [lerp(0.12, 0.3, day), lerp(0.12, 0.27, day), lerp(0.16, 0.24, day)],
+      sky: [lerp(0.3, 0.62, day), lerp(0.34, 0.69, day), lerp(0.52, 0.82, day)],
+      ground: [lerp(0.2, 0.42, day), lerp(0.2, 0.38, day), lerp(0.26, 0.34, day)],
       bg: [lerp(0.05, 0.56, day), lerp(0.07, 0.68, day), lerp(0.13, 0.82, day)],
     };
   }
@@ -397,7 +398,7 @@
   /* ---------- camera ---------- */
   function homeCam(def) {
     const S = def.unit, W = def.cols * S, D = def.rows * S, big = Math.max(W, D);
-    return { az: 0.3, el: 0.62, dist: big * 1.15, tx: W / 2, ty: 0.5, tz: D / 2 + 0.4, fov: 0.72, fp: null };
+    return { az: 0.3, el: 0.62, dist: big * 0.88, tx: W / 2, ty: 0.5, tz: D / 2 + 0.4, fov: 0.72, fp: null };
   }
   function cameraPose() {
     const c = world.cam;
@@ -434,7 +435,7 @@
     const run = p.run || p.task.isStat;
     const o = { hipY: 0.9, lean: 0, hipL: 0, hipR: 0, kneeL: 0, kneeR: 0, shL: 0.04, shR: 0.04, elL: -0.15, elR: -0.15, zL: 0.05, zR: -0.05, headP: 0, headY: 0, lift: 0, smile: 0, sweat: 0 };
     if (moving) {
-      const ph = t * (run ? 13 : 9.5), amp = run ? 0.95 : 0.6, s = Math.sin(ph);
+      const ph = t * (run ? 13 : 9.5), amp = run ? 0.8 : 0.5, s = Math.sin(ph);
       o.hipL = s * amp; o.hipR = -s * amp;
       o.kneeL = Math.max(0, -Math.cos(ph)) * amp * 1.4; o.kneeR = Math.max(0, Math.cos(ph)) * amp * 1.4;
       o.shL = -o.hipL * 0.9; o.shR = -o.hipR * 0.9; o.elL = -0.3 - (run ? 0.9 : 0.1); o.elR = o.elL;
@@ -555,6 +556,7 @@
     for (let x = 0; x <= def.cols; x++) flat(x - 0.02, 0, 0.04, def.rows, "#7dd3fc", 0.5, 0.008, 0.004);
     for (let y = 0; y <= def.rows; y++) flat(0, y - 0.02, def.cols, 0.04, "#7dd3fc", 0.5, 0.008, 0.004);
     for (const it of world.items) {
+      if (def.types[it.type]?.fixed) continue;
       const r = rectOf(it, def), sel = world.sel === it.id, c = sel ? (world.invalid ? "#ef4444" : "#2563eb") : "#38bdf8", e = sel ? 1 : 0.6, th = sel ? 0.09 : 0.04;
       if (def.types[it.type]?.solid !== false || sel) {
         flat(r.x, r.y, r.w, th / S * 0.5, c, e, Y + 0.004); flat(r.x, r.y + r.h - th / S * 0.5, r.w, th / S * 0.5, c, e, Y + 0.004);
@@ -607,7 +609,9 @@
     const live = new Set();
     const rect = ui.canvas.getBoundingClientRect(), stage = ui.stage.getBoundingClientRect();
     for (const p of world.people) {
-      const show = (p.state === "sit" || p.state === "wait" || world.selected === p.id) && world.cam.fp !== p.id;
+      const crowded = world.people.length > 6 || ui.stage.clientWidth < 620;
+      const key = p.task.isStat || isOverdue(p.task) || world.selected === p.id;
+      const show = (p.state === "sit" || p.state === "wait" || world.selected === p.id) && (key || !crowded) && world.cam.fp !== p.id;
       let tag = world.tags.get(p.id);
       if (!show) { if (tag) tag.hidden = true; continue; }
       const [rx, , rz] = personRoot(p);
@@ -842,8 +846,9 @@
     return best;
   }
   function itemAt(fx, fy) {
-    return [...world.items].reverse().find((it) => { const r = rectOf(it, world.def); return fx >= r.x && fx < r.x + r.w && fy >= r.y && fy < r.y + r.h && world.def.types[it.type]?.solid !== false; })
-      || [...world.items].reverse().find((it) => { const r = rectOf(it, world.def); return fx >= r.x && fx < r.x + r.w && fy >= r.y && fy < r.y + r.h; });
+    const movable = (it) => !world.def.types[it.type]?.fixed;
+    return [...world.items].reverse().filter(movable).find((it) => { const r = rectOf(it, world.def); return fx >= r.x && fx < r.x + r.w && fy >= r.y && fy < r.y + r.h && world.def.types[it.type]?.solid !== false; })
+      || [...world.items].reverse().filter(movable).find((it) => { const r = rectOf(it, world.def); return fx >= r.x && fx < r.x + r.w && fy >= r.y && fy < r.y + r.h; });
   }
   function onDown(e) {
     if (!world || !R) return;

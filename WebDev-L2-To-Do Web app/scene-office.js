@@ -56,11 +56,11 @@
       dyn(it, { person, time }) {
         const on = !!person, out = [];
         // screen: lit + moving "text" lines while someone works
-        out.push(panel(0.75, 1.15, 0.2855, 0.64, 0.34, on ? "#2b6bdc" : "#0b0e14", { emis: on ? 0.9 : 0.02, noShadow: true }));
+        out.push(panel(0.75, 1.15, 0.3015, 0.64, 0.34, on ? "#2b6bdc" : "#0b0e14", { emis: on ? 0.9 : 0.02, noShadow: true }));
         if (on) {
           for (let i = 0; i < 4; i++) {
             const w = 0.14 + 0.32 * Math.abs(Math.sin(time * 0.5 + i * 1.7 + it.x));
-            out.push(box(0.46, 1.27 - i * 0.065, 0.2862, w, 0.016, 0.001, "#e6efff", { emis: 0.9, noShadow: true }));
+            out.push(box(0.46, 1.27 - i * 0.065, 0.3022, w, 0.016, 0.001, "#e6efff", { emis: 0.9, noShadow: true }));
           }
           if (person.task.isStat) {
             const a = 0.5 + 0.5 * Math.sin(time * 7);

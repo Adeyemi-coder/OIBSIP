@@ -8,9 +8,8 @@
 
 .pg-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
 .pg-main { min-width: 0; }
-.pg-stage { width: 100%; border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--card-border); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); background: #cbd5e1; line-height: 0; }
-.pg-canvas { display: block; touch-action: auto; cursor: pointer; }
-.pg-canvas.is-editing { touch-action: none; cursor: grab; }
+.pg-stage { position: relative; width: 100%; border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--card-border); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); background: #cbd5e1; line-height: 0; }
+.pg-canvas { display: block; touch-action: auto; cursor: grab; touch-action: none; outline: none; }
 
 .pg-controls, .pg-editrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .pg-editbar { margin-top: 12px; padding: 12px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--r-md); }
@@ -44,3 +43,19 @@
   .pg-layout { grid-template-columns: 1fr; }
   .pg-roster { max-height: 260px; }
 }
+
+.pg-tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; line-height: 1.2; }
+.pg-tag { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: rgba(255, 255, 255, 0.94); color: #0f172a; border: 1px solid rgba(15, 23, 42, 0.25); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); will-change: transform; }
+.pg-tag.is-stat { background: #dc2626; color: #fff; border-color: transparent; }
+.pg-tag.is-late { background: #f59e0b; color: #1f1300; border-color: transparent; }
+.pg-tag.is-sel { outline: 2px solid #fde047; }
+.pg-waiting { position: absolute; top: 10px; right: 10px; font-size: 0.78rem; font-weight: 800; padding: 4px 10px; border-radius: 99px; background: rgba(15, 23, 42, 0.85); color: #fff; line-height: 1.3; }
+.pg-help { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); font-size: 0.76rem; font-weight: 600; padding: 5px 12px; border-radius: 99px; background: rgba(15, 23, 42, 0.72); color: #e2e8f0; line-height: 1.3; text-align: center; pointer-events: none; transition: opacity 0.6s; }
+.pg-help.is-gone { opacity: 0; }
+.pg-select { font: inherit; font-weight: 700; font-size: 0.88rem; padding: 8px 12px; border-radius: 99px; border: 1px solid var(--card-border); background: var(--card-bg); color: var(--ink); }
+.pg-canvas:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+
+/* dropdowns follow the theme */
+.pg-select { color-scheme: dark; background-color: var(--card-bg); color: var(--ink); }
+[data-theme="pastel"] .pg-select, [data-theme="sand"] .pg-select, [data-theme="cork"] .pg-select { color-scheme: light; }
+.pg-select option { background-color: var(--card-bg); color: var(--ink); }
