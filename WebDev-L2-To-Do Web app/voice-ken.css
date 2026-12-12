@@ -1,0 +1,271 @@
+/* ============================================================
+   Ken voice assistant — theme-aware styles
+   Matches the v6.4 markup: panel → hearing → talk → form → row → FAB
+   Fixes: missing .ken-hearing / .ken-talk, iOS zoom, mobile FAB,
+          panel overflow, .ken-row layout, hardcoded colours,
+          print + reduced-motion coverage.
+   ============================================================ */
+
+/* Container: column layout, panel sits above the FAB (markup order). */
+.ken {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  font-family: inherit;
+  line-height: 1.35;
+  /* Theme hooks — override per app theme or theme switch. */
+  --ken-listen: #16a34a;                     /* mic is live */
+  --ken-speak:  var(--accent-solid, #2563eb);/* Ken is speaking */
+}
+
+/* ---------- FAB ---------- */
+.ken-fab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  font-weight: 800;
+  font-size: 0.92rem;
+  padding: 12px 18px;
+  border-radius: 99px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.ken-fab:hover { border-color: var(--accent); }
+.ken-fab:focus-visible,
+.ken-talk:focus-visible,
+.ken-send:focus-visible,
+.ken-x:focus-visible,
+.ken-form input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.ken[data-state="wake"] .ken-fab {
+  background: var(--accent-solid);
+  color: var(--accent-ink);
+  border-color: transparent;
+}
+.ken[data-state="awake"] .ken-fab {
+  background: var(--ken-listen);
+  color: #fff;
+  border-color: transparent;
+  animation: ken-pulse-listen 1.4s ease-in-out infinite;
+}
+.ken[data-state="speaking"] .ken-fab {
+  background: var(--ken-speak);
+  color: #fff;
+  border-color: transparent;
+  animation: ken-pulse-speak 0.9s ease-in-out infinite;
+}
+@keyframes ken-pulse-listen {
+  0%, 100% { box-shadow: 0 6px 20px rgba(0,0,0,0.3), 0 0 0 0 color-mix(in srgb, var(--ken-listen) 55%, transparent); }
+  50%      { box-shadow: 0 6px 20px rgba(0,0,0,0.3), 0 0 0 12px color-mix(in srgb, var(--ken-listen) 0%, transparent); }
+}
+@keyframes ken-pulse-speak {
+  0%, 100% { box-shadow: 0 6px 20px rgba(0,0,0,0.3), 0 0 0 0 color-mix(in srgb, var(--ken-speak) 55%, transparent); }
+  50%      { box-shadow: 0 6px 20px rgba(0,0,0,0.3), 0 0 0 10px color-mix(in srgb, var(--ken-speak) 0%, transparent); }
+}
+
+/* ---------- Panel ---------- */
+.ken-panel {
+  width: min(340px, calc(100vw - 32px));
+  max-height: min(72vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--card-bg);
+  color: var(--ink);
+  border: 1px solid var(--card-border);
+  border-radius: var(--r-lg, 16px);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.35);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ken-panel[hidden] { display: none; }
+
+.ken-head { display: flex; align-items: center; gap: 8px; }
+.ken-head strong { font-size: 1rem; }
+.ken-status {
+  flex: 1;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.ken-x {
+  font: inherit;
+  font-size: 1.2rem;
+  line-height: 1;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--card-border);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.ken-x:hover { border-color: var(--accent); }
+
+/* ---------- Conversation log ---------- */
+.ken-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 200px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ken-line {
+  font-size: 0.86rem;
+  line-height: 1.35;
+  padding: 6px 10px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.ken-you { align-self: flex-end;   background: var(--accent-solid); color: var(--accent-ink); max-width: 92%; }
+.ken-ken { align-self: flex-start; background: rgba(150, 150, 150, 0.18); max-width: 92%; }
+.ken-sys {
+  align-self: center;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  font-style: italic;
+  padding: 2px 4px;
+}
+
+/* ---------- Live "Hearing:" interim transcript ---------- */
+.ken-hearing {
+  font-size: 0.84rem;
+  line-height: 1.35;
+  padding: 6px 10px;
+  border: 1px dashed var(--accent);
+  border-radius: 10px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.ken-hearing[hidden] { display: none; }
+.ken-hearing::before {
+  content: "Hearing: ";
+  font-weight: 700;
+  color: var(--accent);
+  font-style: normal;
+}
+
+/* ---------- Primary "Tap to talk" button ---------- */
+.ken-talk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent-solid);
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+.ken-talk:hover:not([disabled]) { filter: brightness(1.08); }
+.ken-talk[disabled] { opacity: 0.5; cursor: not-allowed; }
+.ken-talk.is-listening { animation: ken-pulse-listen 1.2s ease-in-out infinite; }
+
+/* ---------- Chat form ---------- */
+.ken-form { display: flex; gap: 6px; }
+.ken-form input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  /* ≥16px prevents iOS Safari page-zoom on focus */
+  font-size: 16px;
+  padding: 8px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  color: var(--ink);
+}
+.ken-send {
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 8px 14px;
+  border-radius: 99px;
+  border: 0;
+  background: var(--accent-solid);
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+.ken-send:hover { filter: brightness(1.08); }
+
+/* ---------- Options row (checkboxes + tip) ---------- */
+.ken-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+.ken-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ken-row label:has(input[disabled]) { opacity: 0.6; cursor: not-allowed; }
+.ken-tip {
+  flex-basis: 100%;
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+  line-height: 1.35;
+}
+
+/* ---------- Mobile ---------- */
+@media (max-width: 560px) {
+  .ken {
+    right: 10px;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+  /* Circular icon-only FAB — the pill padding must go, not just the label. */
+  .ken-fab {
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    justify-content: center;
+  }
+  .ken-fab-label { display: none; }
+  .ken-panel {
+    width: calc(100vw - 20px);
+    max-width: 340px;
+    max-height: min(65vh, 520px);
+  }
+  .ken-log { max-height: 160px; }
+}
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .ken-fab,
+  .ken-talk,
+  .ken-talk.is-listening { animation: none !important; }
+}
+
+/* ---------- Print ---------- */
+@media print {
+  .ken { display: none !important; }
+}

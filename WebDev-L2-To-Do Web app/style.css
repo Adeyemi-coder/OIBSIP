@@ -106,7 +106,11 @@ body {
   color: var(--ink); font-family: var(--font-ui); font-size: 16px; line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.4s ease, color 0.4s ease;
+  /* overflow-x: clip does not create a scroll container, so sticky nav keeps working. */
   overflow-x: hidden;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 h1, h2, h3, p, ul, ol { margin: 0; }
 ul { list-style: none; padding: 0; }
@@ -656,7 +660,9 @@ body[data-motion="off"] *, body[data-motion="off"] *::before, body[data-motion="
   transform: translate3d(var(--dx, 0px), var(--dy, 0px), 0) rotate(var(--tilt, 0deg)) !important;
   z-index: 10;
 }
-#board .note {
+/* Only freeform (desktop) notes block touch panning. Grid-layout notes on
+   mobile must scroll the page normally. */
+#board.is-freeform .note {
   touch-action: none;
   will-change: transform;
   user-select: none;
@@ -848,3 +854,39 @@ select option, select optgroup {
 }
 select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 input, textarea { color-scheme: inherit; }
+
+/* ============================================================
+   Mobile / long-content robustness (appended)
+   ============================================================ */
+
+/* Week view: long titles must wrap inside the day column. */
+.week-task {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  hyphens: auto;
+  min-width: 0;
+}
+
+/* Week view header had no styling — halves stacked with no gap. */
+.view-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.view-header .header-left { min-width: 0; }
+.view-header .header-right { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .view-header { align-items: stretch; gap: 10px; margin-bottom: 14px; }
+  .view-header .header-right { justify-content: flex-end; }
+}
+
+/* 60-char context tags overflowed the note footer. */
+.note-chip {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+  min-width: 0;
+}

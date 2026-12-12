@@ -2411,7 +2411,7 @@ function boot() {
 
 boot();
 window.taskpulse = {
-  store, state, settings,
+  store, state, settings, pinNewTask, toggleTask, renderAll,
   drag: window.taskpulseDrag,
   sound: window.taskpulseSound,
   debug: { createHand, pinIn, unpinOut, noteEls, queueHand },

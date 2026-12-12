@@ -1,0 +1,90 @@
+/* ==========================================================================
+   TaskPulse - polish-ui.css  (phones: compact, calm, no collisions)
+   Load AFTER mobile.css. It never touches the bottom navigation bar.
+   Delete this file (and polish-ui.js) to undo everything.
+   ========================================================================== */
+
+:root {
+  /* one elevation scale used everywhere */
+  --e1: 0 1px 2px rgba(0, 0, 0, 0.14), 0 4px 10px -4px rgba(0, 0, 0, 0.22);
+  --e2: 0 2px 4px rgba(0, 0, 0, 0.14), 0 12px 24px -10px rgba(0, 0, 0, 0.32);
+  --e3: 0 4px 8px rgba(0, 0, 0, 0.16), 0 24px 40px -16px rgba(0, 0, 0, 0.4);
+  /* red means urgent. Amber means late. Nothing else is allowed to shout. */
+  --warn: #b45309;
+}
+
+@media (max-width: 760px) {
+
+  /* ---------- Header: one calm voice ---------- */
+  .view-greeting { font-size: 0.72rem; letter-spacing: 0.08em; opacity: 0.9; }
+  .view-title {
+    text-transform: none !important; font-size: clamp(1.3rem, 6vw, 1.6rem) !important; font-weight: 800;
+    letter-spacing: -0.02em; line-height: 1.15 !important;
+  }
+  .view-head { margin-bottom: 12px; }
+
+  /* ---------- Board screen: Pulse and Filter share one row again ---------- */
+  .view[data-view="board"] { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .view[data-view="board"] > * { flex: 0 0 100%; margin: 0 !important; }
+  .view[data-view="board"] > .pulse { flex: 1 1 0; width: auto; min-width: 0; }
+  .view[data-view="board"] > .filter-bar { flex: 0 0 auto; width: auto; flex-wrap: nowrap; }
+  .pulse, .quick-box, .date-nav, .now-cell, .toolbar { box-shadow: var(--e1); }
+  .toolbar { border-radius: 16px; }
+
+  /* the disabled "Pin it" stays readable instead of pink-on-pink */
+  #quick-submit:disabled {
+    opacity: 1; cursor: default; box-shadow: none;
+    color: var(--ink-soft);
+    background: color-mix(in srgb, var(--accent-solid) 14%, var(--card-bg));
+    border-color: var(--card-border);
+  }
+
+  /* ---------- Notes: compact, one clean column, never overlapping ---------- */
+  .board {
+    grid-template-columns: 1fr !important; max-width: none !important; margin: 0 !important;
+    gap: 30px 0 !important; padding: 28px 2px 84px !important;      /* bottom space so the last note clears the floating button */
+  }
+  #board.is-freeform { min-height: 0 !important; }
+  #board .note.is-placed {                                           /* free placement made notes pile up on a phone */
+    position: relative !important; top: auto !important; left: auto !important; width: auto !important;
+    transform: rotate(var(--tilt, 0deg)) !important;
+  }
+  #board .note { touch-action: pan-y !important; }                  /* the page can scroll over notes; sideways is for swipes */
+  .note {
+    min-height: 0 !important; padding: 26px 16px 8px !important; border-radius: 6px;
+    box-shadow: var(--e1);
+  }
+  .note:hover:not(.is-preview):not(.is-leaving) { box-shadow: var(--e2); }
+  .note-top { min-height: 20px; }
+  .note-title { margin-top: 0; font-size: 1.35rem; -webkit-line-clamp: 3; }
+  .note-context { font-size: 1rem; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .note-foot { padding-top: 6px; }
+  .note-progress { margin-top: 2px; }
+  .stamp { top: 30px; }
+  .pin { top: -11px; }
+
+  /* red = urgent only. Late is amber and quiet. */
+  .badge.late { background: transparent; color: var(--warn); box-shadow: inset 0 0 0 1px currentColor; }
+  .note[data-overdue="true"] { box-shadow: var(--e1), 0 0 0 1.5px rgba(217, 119, 6, 0.6) !important; }
+
+  /* ---------- Swipe: right = done, left = delete ---------- */
+  .note.is-swiping { translate: var(--sx, 0) 0; transition: none !important; }
+  .note.is-swiping[data-swipe="done"] { box-shadow: var(--e2), 0 0 0 2px #16a34a !important; }
+  .note.is-swiping[data-swipe="delete"] { box-shadow: var(--e2), 0 0 0 2px #e11d48 !important; }
+
+  /* ---------- Floating buttons get out of the way while you scroll ---------- */
+  .ken, .sound-dock { transition: opacity 0.2s ease, transform 0.2s ease; }
+  /* Ken has no floating button on phones: open him from More ▸ "Ask Ken". The panel still has its own close button. */
+  .ken:not(:has(.ken-panel:not([hidden]))) .ken-fab { display: none; }
+  .ken-panel { grid-template-columns: minmax(0, 1fr); max-width: calc(100vw - 24px); box-shadow: var(--e3); }
+  .ken-row, .ken-tip, .ken-form { min-width: 0; }
+  .ken-tip { overflow-wrap: anywhere; }
+  .ken-fab { width: 44px; height: 44px; box-shadow: var(--e2); }
+  body.is-scrolling .ken:not(:has(.ken-panel:not([hidden]))), body.is-scrolling .sound-dock:not(.open) {
+    opacity: 0; transform: translateY(8px); pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ken, .sound-dock { transition: none; }
+}

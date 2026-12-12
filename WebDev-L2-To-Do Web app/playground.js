@@ -347,9 +347,9 @@
         push(place(a, b, 0, sill, color)); push(place(a, b, top, H, color));
         const fr = 0.06;
         const frame = (x0, x1, y0, y1) => push(place(x0, x1, y0, y1, trim));
-        if (!o.door) frame(a, b, sill - fr, sill), frame(a, b, top, top + fr);      // sill + head
-        frame(a, a + fr, sill, top); frame(b - fr, b, sill, top);                    // jambs
-        if (!o.door) {                                                                // glass + mullion
+        if (!o.door) frame(a, b, sill - fr, sill), frame(a, b, top, top + fr);      
+        frame(a, a + fr, sill, top); frame(b - fr, b, sill, top);                    
+        if (!o.door) {                                                              
           const horiz = name === "back" || name === "front";
           const mid = (a + b) / 2, gy = sill + o.h / 2;
           const gp = horiz ? { s: "box", p: [mid, gy, (name === "back" ? -T : D) + T / 2], d: [o.w - 2 * fr, o.h, 0.02], c: "#bfe3ff", emis: 0.55, noShadow: true }
@@ -363,7 +363,7 @@
       }
       push(place(cur, end, 0, H, color));
       push(place(sd.start, end, 0, 0.1, base));                                       // skirting
-      // low "cutaway" version used when this wall faces the camera
+     
       let c2 = sd.start;
       for (const o of opens.filter((q) => q.door)) { if (low.length >= 0) { const d1 = place(c2, o.at, 0, LOW, color); if (d1) low.push(d1); c2 = o.at + o.w; } }
       const d2 = place(c2, end, 0, LOW, color); if (d2) low.push(d2);

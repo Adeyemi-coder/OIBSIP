@@ -1,13 +1,13 @@
 /* TaskPulse service worker: offline app shell.
    Bump VERSION whenever you change any app file so everyone gets the update. */
-const VERSION = "v8";
+const VERSION = "v9";
 const SHELL = `taskpulse-shell-${VERSION}`;
 const FONTS = "taskpulse-fonts";
 
 const ASSETS = [
   "./", "./index.html", "./manifest.json", "./favicon.ico",
-  "./style.css", "./upgrade.css", "./extras.css", "./pwa.css", "./sound.css",
-  "./store.js", "./app.js", "./upgrade.js", "./extras.js", "./pwa.js", "./focus-sound.js",
+  "./style.css", "./upgrade.css", "./extras.css", "./pwa.css", "./sound.css", "./voice-ken.css",
+  "./store.js", "./app.js", "./upgrade.js", "./extras.js", "./pwa.js", "./focus-sound.js", "./voice-ken.js",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png",
   "./icons/apple-touch-icon.png", "./icons/favicon-32.png", "./icons/favicon-48.png",
 ];
