@@ -236,6 +236,11 @@ class TaskStore {
       originDate: parseDateKey(raw.originDate) ? raw.originDate : date,
       posX: typeof raw.posX === "number" ? raw.posX : null,
       posY: typeof raw.posY === "number" ? raw.posY : null,
+      // ─── NEW: reminder fields ────────────────────────────────────────
+      // reminderAt: epoch ms of the reminder moment (null = no reminder)
+      // reminderAdvance: minutes before task start (0 = at start; only used when reminderAt is null)
+      reminderAt: Number.isFinite(raw.reminderAt) && raw.reminderAt > 0 ? Math.round(raw.reminderAt) : null,
+      reminderAdvance: Number.isInteger(raw.reminderAdvance) && raw.reminderAdvance >= 0 && raw.reminderAdvance <= 1440 ? raw.reminderAdvance : 0,
     };
   }
 
@@ -290,6 +295,8 @@ class TaskStore {
     if (fields.timeBlock && !parseBlock(fields.timeBlock)) throw new Error("The end time must be after the start time.");
     if (fields.date && !parseDateKey(fields.date)) throw new Error("Pick a valid date.");
 
+    // Note: reminderAt / reminderAdvance come through via ...fields and are
+    // validated + clamped by #sanitize. No extra code needed here.
     const task = this.#sanitize({
       ...fields,
       id: undefined,
@@ -310,7 +317,7 @@ class TaskStore {
     const task = this.getTask(id);
     if (!task) return null;
 
-    const allowed = ["title", "contextTag", "category", "date", "timeBlock", "isStat", "assignee", "notes", "checklist", "status", "posX", "posY"];
+    const allowed = ["title", "contextTag", "category", "date", "timeBlock", "isStat", "assignee", "notes", "checklist", "status", "posX", "posY", "reminderAt", "reminderAdvance"];
     const patch = {};
     for (const key of allowed) if (key in changes) patch[key] = changes[key];
 

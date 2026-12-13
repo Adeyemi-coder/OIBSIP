@@ -8,6 +8,8 @@ const ASSETS = [
   "./", "./index.html", "./manifest.json", "./favicon.ico",
   "./style.css", "./upgrade.css", "./extras.css", "./pwa.css", "./sound.css", "./voice-ken.css",
   "./store.js", "./app.js", "./upgrade.js", "./extras.js", "./pwa.js", "./focus-sound.js", "./voice-ken.js",
+  // ─── NEW: reminder engine + its UI (must be precached so offline works) ───
+  "./reminders.js", "./reminders-ui.js",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png",
   "./icons/apple-touch-icon.png", "./icons/favicon-32.png", "./icons/favicon-48.png",
 ];
@@ -73,4 +75,41 @@ self.addEventListener("fetch", (event) => {
   if (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com") {
     event.respondWith(staleWhileRevalidate(event, FONTS));
   }
+});
+
+/* ─────────────────────────────────────────────────────────────────────
+   NEW: reminder notification click routing.
+   Two paths:
+     • App already open   → focus the tab, postMessage { type:"tp-reminder-click", taskId }
+     • App closed          → open a fresh window with ?tp-reminder=<id>
+                            (reminders.js reads the param on boot)
+   ───────────────────────────────────────────────────────────────────── */
+self.addEventListener("notificationclick", (event) => {
+  const data = event.notification.data || {};
+  const taskId = data.taskId || null;
+  const baseUrl = data.url || "./";
+
+  event.notification.close();
+
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const scope = self.registration.scope;
+    const existing = wins.find((c) => c.url.startsWith(scope) && "focus" in c);
+
+    if (existing) {
+      try { await existing.focus(); } catch { /* some browsers reject focus without a user gesture */ }
+      if (taskId) {
+        try { existing.postMessage({ type: "tp-reminder-click", taskId }); } catch { /* ignore */ }
+      }
+      return;
+    }
+
+    const targetUrl = taskId
+      ? baseUrl + (baseUrl.includes("?") ? "&" : "?") + "tp-reminder=" + encodeURIComponent(taskId)
+      : baseUrl;
+
+    try {
+      if (self.clients.openWindow) await self.clients.openWindow(targetUrl);
+    } catch { /* iOS standalone sometimes blocks — nothing we can do */ }
+  })());
 });
