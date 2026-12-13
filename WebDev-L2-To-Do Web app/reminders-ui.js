@@ -1,12 +1,4 @@
-/* TaskPulse — Reminders settings UI + per-task editor row.
-   Requires: reminders.js (window.TaskPulseReminders).
-   Injects:
-     • "Reminders" section into #settings-dialog .settings-form
-     • Per-task reminder row into #note-fields (appended; unaffected by reset/write)
-     • 🔔 badge on .note cards that have a reminder
-   Hooks: wraps window.openEditor to capture the editing task id.
-   Safe to load before or after upgrade.js — works with both plain editor
-   and upgrade.js's preview → Edit flow. */
+/* TaskPulse — Reminders settings UI + per-task editor row. */
 (() => {
   "use strict";
 
@@ -20,38 +12,40 @@
   };
   const stopEnter = (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } };
 
-  /* ============================================================
-     PART 1 — Settings section
-     ============================================================ */
   function refreshSettingsSection() {
     const R = window.TaskPulseReminders; if (!R) return;
     const master = $("rem-master");
-    if (!master) return;   // not mounted yet
+    if (!master) return; 
     let masterOn = false;
     try { masterOn = typeof settings !== "undefined" && settings && !!settings.reminders; } catch {}
     master.checked = masterOn;
+    
     const p = R.prefs();
-    $("rem-sound").checked = !!p.sound;
-    $("rem-volume").value = p.volume;
+    if ($("rem-sound")) $("rem-sound").checked = !!p.sound;
+    if ($("rem-volume")) $("rem-volume").value = p.volume;
 
     const perm = R.perm();
-    $("rem-perm-status").textContent =
-      perm === "granted"  ? "Notifications: allowed" :
-      perm === "denied"   ? "Notifications: blocked — enable in your browser's site settings, then reload." :
-      perm === "default"  ? "Notifications: not yet requested. Click “Test notification” to enable." :
-                            "Notifications: not supported in this browser.";
-    $("rem-perm-status").style.color =
-      perm === "denied" ? "var(--late, #dc2626)" :
-      perm === "granted" ? "var(--ok, #16a34a)" : "";
+    const statusEl = $("rem-perm-status");
+    if (statusEl) {
+      statusEl.textContent =
+        perm === "granted"  ? "Notifications: allowed" :
+        perm === "denied"   ? "Notifications: blocked — enable in your browser's site settings, then reload." :
+        perm === "default"  ? "Notifications: not yet requested. Click “Test notification” to enable." :
+                              "Notifications: not supported in this browser.";
+      statusEl.style.color =
+        perm === "denied" ? "var(--late, #dc2626)" :
+        perm === "granted" ? "var(--ok, #16a34a)" : "";
+    }
 
-    const standalone = window.matchMedia("(display-mode: standalone)").matches;
-    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    
-    // Fixed the broken ternary logic here
-    $("rem-bg-note").textContent =
-      standalone ? "Reminders fire while TaskPulse is open or backgrounded." :
-      isIOS ? "On iPhone, install TaskPulse to your Home Screen for reliable reminders." :
-      "Tip: install TaskPulse to your home screen for reliable reminders on mobile.";
+    const bgNote = $("rem-bg-note");
+    if (bgNote) {
+      const standalone = window.matchMedia("(display-mode: standalone)").matches;
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      bgNote.textContent =
+        standalone ? "Reminders fire while TaskPulse is open or backgrounded." :
+        isIOS ? "On iPhone, install TaskPulse to your Home Screen for reliable reminders." :
+        "Tip: install TaskPulse to your home screen for reliable reminders on mobile.";
+    }
   }
 
   function mountSettings() {
@@ -67,7 +61,7 @@
       <label class="check"><input type="checkbox" id="rem-master"><span>Enable task reminders</span></label>
       <label class="check"><input type="checkbox" id="rem-sound"><span>Play reminder sound</span></label>
       <label class="field"><span class="field-label">Volume</span>
-        <input type="range" id="rem-volume" min="0" max="1" step="0.05" value="0.6"></label>
+        <input type="range" id="rem-volume" min="0" max="1" step="0.05" value="0.8"></label>
       <p class="meta-line" id="rem-perm-status">Checking…</p>
       <p class="meta-line" id="rem-bg-note"></p>
       <div class="data-actions">
@@ -85,21 +79,15 @@
           if (typeof saveSettings === "function") saveSettings();
         }
       } catch {}
-      // Ask for permission on enable — but only once, and only if default
       if (master.checked && window.TaskPulseReminders.perm() === "default") {
         window.TaskPulseReminders.requestPermission().then(() => refreshSettingsSection());
       }
-      // Re-arm timers so enabling/disabling takes effect immediately
       window.TaskPulseReminders.reconcile();
       refreshSettingsSection();
     });
 
-    sound.addEventListener("change", () => {
-      window.TaskPulseReminders.setPrefs({ sound: sound.checked });
-    });
-    vol.addEventListener("input", () => {
-      window.TaskPulseReminders.setPrefs({ volume: +vol.value });
-    });
+    sound.addEventListener("change", () => window.TaskPulseReminders.setPrefs({ sound: sound.checked }));
+    vol.addEventListener("input", () => window.TaskPulseReminders.setPrefs({ volume: +vol.value }));
 
     $("rem-test-notif").addEventListener("click", async () => {
       const R = window.TaskPulseReminders;
@@ -119,15 +107,11 @@
     });
 
     refreshSettingsSection();
-    // Re-sync when the dialog opens via any path
     const dlg = $("settings-dialog");
     if (dlg) dlg.addEventListener("click", () => setTimeout(refreshSettingsSection, 50), true);
   }
   mountSettings();
 
-  /* ============================================================
-     PART 2 — Per-task reminder row inside #note-fields
-     ============================================================ */
   let currentId = null;
 
   function mountEditorRow() {
@@ -141,7 +125,7 @@
     row.setAttribute("role", "group");
     row.setAttribute("aria-label", "Reminder");
     row.innerHTML = `
-      <span class="field-label">Reminder</span>
+      <span class="field-label">Custom Reminder (Optional)</span>
       <div class="time-inputs" style="flex-wrap:wrap">
         <label><span class="visually-hidden">Minutes before start</span>
           <input type="number" id="task-rem-min" min="0" max="1440" step="5"
@@ -161,15 +145,21 @@
     atInput.addEventListener("keydown", stopEnter);
 
     function updateCardBadge(id) {
-      const note = document.querySelector(`.note[data-id="${CSS.escape(id)}"]`);
-      if (!note) return;
-      const has = !!window.TaskPulseReminders.get(id);
-      if (has) note.setAttribute("data-has-reminder", "1");
-      else note.removeAttribute("data-has-reminder");
+      document.querySelectorAll(`[data-id="${CSS.escape(id)}"]`).forEach(card => {
+        const rem = window.TaskPulseReminders.get(id);
+        // Only show bell if user set a custom reminder
+        if (rem && rem.isCustom) card.setAttribute("data-has-reminder", "1");
+        else card.removeAttribute("data-has-reminder");
+      });
     }
 
     minInput.addEventListener("change", () => {
       if (!currentId) return;
+      if (minInput.value === "") {
+        window.TaskPulseReminders.clear(currentId);
+        updateCardBadge(currentId);
+        return;
+      }
       const n = parseInt(minInput.value, 10);
       if (!isFinite(n) || n < 0) { toastSafe("Enter minutes ≥ 0."); return; }
       atInput.value = "";
@@ -196,10 +186,9 @@
       window.TaskPulseReminders.clear(currentId);
       minInput.value = ""; atInput.value = "";
       updateCardBadge(currentId);
-      toastSafe("Reminder removed.");
+      toastSafe("Custom reminder cleared. (Default at start time is still active).");
     });
 
-    // Populate the row when the editor opens — wrap openEditor once
     if (typeof window.openEditor === "function" && !window.openEditor.__tpRemWrap) {
       const orig = window.openEditor;
       const wrapped = function (id) {
@@ -209,7 +198,7 @@
           const task = window.TaskPulseReminders && store && store.getTask ? store.getTask(id) : null;
           if (!task) { minInput.value = ""; atInput.value = ""; }
           else {
-            minInput.value = task.reminderAdvance > 0 ? String(task.reminderAdvance) : "";
+            minInput.value = task.reminderAdvance > 0 ? String(task.reminderAdvance) : (task.reminderAdvance === 0 ? "" : "");
             atInput.value  = task.reminderAt ? toLocalDT(task.reminderAt) : "";
           }
         } catch {}
@@ -221,20 +210,17 @@
   }
   mountEditorRow();
 
-  /* ============================================================
-     PART 3 — 🔔 badge on note cards
-     ============================================================ */
   function syncCards() {
     const R = window.TaskPulseReminders;
     if (!R) return;
-    document.querySelectorAll(".note[data-id]").forEach((card) => {
-      if (R.get(card.dataset.id)) card.setAttribute("data-has-reminder", "1");
+    document.querySelectorAll(".note[data-id], .wk-card[data-id]").forEach((card) => {
+      const rem = R.get(card.dataset.id);
+      if (rem && rem.isCustom) card.setAttribute("data-has-reminder", "1");
       else card.removeAttribute("data-has-reminder");
     });
   }
 
   document.addEventListener("taskpulse:rendered", syncCards);
-
   const board = $("board");
   if (board) new MutationObserver(syncCards).observe(board, { childList: true, subtree: true });
 
@@ -251,9 +237,6 @@
 
   syncCards();
 
-  /* ============================================================
-     PART 4 — CSS (section layout + 🔔 badge)
-     ============================================================ */
   if (!document.getElementById("tp-rem-ui-css")) {
     const style = document.createElement("style");
     style.id = "tp-rem-ui-css";
@@ -266,7 +249,8 @@
   padding:8px 10px;border-radius:10px;border:1.5px solid var(--input-border,#334155);
   background:var(--input-bg,#0f172a);color:inherit;font:inherit;font-size:14px;
 }
-[data-has-reminder="1"] .note-time::after{content:" 🔔";font-size:.85em;opacity:.75}
+[data-has-reminder="1"] .note-time::after{content:" 🔔";font-size:.85em;opacity:.85;margin-left:4px}
+[data-has-reminder="1"] .wk-meta::after{content:" 🔔";font-size:.85em;opacity:.85;margin-left:4px}
 @media(max-width:520px){
   #task-reminder-row .time-inputs{flex-direction:column;align-items:stretch}
   #task-reminder-row .time-sep{text-align:center}
@@ -274,11 +258,7 @@
     document.head.appendChild(style);
   }
 
-  /* ============================================================
-     PART 5 — REMOVE NTFY (Phone Notifications) Completely
-     ============================================================ */
   function destroyNtfy() {
-    // 1. Force the setting to OFF in local storage so no network requests are made
     try {
       if (typeof settings !== "undefined" && settings) {
         if (settings.phone || settings.phoneTopic) {
@@ -289,10 +269,8 @@
       }
     } catch {}
 
-    // 2. Hunt down the UI box in the settings dialog and rip it out
     const form = document.querySelector("#settings-dialog .settings-form");
     if (form) {
-      // Find labels or sections containing the ntfy text
       Array.from(form.querySelectorAll(".settings-section, section, div")).forEach((el) => {
         if (el.textContent.includes("Send reminders to my phone") || 
             el.textContent.includes("Install the free ntfy app") ||
@@ -302,8 +280,6 @@
       });
     }
   }
-
-  // Run immediately, and then again after a delay in case the other script (mobile.js) loads late
   destroyNtfy();
   setTimeout(destroyNtfy, 1000);
   setTimeout(destroyNtfy, 3000);

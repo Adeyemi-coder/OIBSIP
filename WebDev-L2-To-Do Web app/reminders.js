@@ -1,17 +1,4 @@
-/* TaskPulse — Reminder engine v3.
-   Requires: store.js with reminderAt / reminderAdvance fields (v2.1+).
-   Listens to store.onChange for every mutation, arms one timer per task,
-   fires sound + notification + in-app banner when a task is due.
-
-   Public API — window.TaskPulseReminders:
-     set(taskId, {advanceMin} | {at})
-     clear(taskId)
-     get(taskId) -> {at, advanceMin} | null
-     prefs() / setPrefs({sound, volume, notifications})
-     requestPermission() / perm() / notifSupported()
-     testSound() / testNotification()
-     reconcile()      (call after any settings.reminders change)
-     openTaskFromReminder(taskId)  (respects upgrade.js preview) */
+/* TaskPulse — Reminder engine v5. */
 (() => {
   "use strict";
 
@@ -25,7 +12,6 @@
   const nowMs = () => Date.now();
 
   let fired    = jget(FIRED_KEY, {});
-  // Default volume bumped to 0.8 so it's clearly audible
   let prefs    = Object.assign({ sound: true, volume: 0.8, notifications: true }, jget(PREFS_KEY, {}));
   const timers = new Map();
   let swReg    = null;
@@ -33,20 +19,11 @@
   let unlocked = false;
   let reconcileQueued = false;
 
-  /* ---------- store access (TDZ-safe) ---------- */
   function T() { try { return (typeof store !== "undefined") ? store : null; } catch { return null; } }
   const tasks  = () => { const s = T(); return s && s.getTasks ? s.getTasks() : []; };
   const byId   = (id) => { const s = T(); return s && s.getTask ? s.getTask(id) : tasks().find((t) => t && t.id === id); };
   const isPending = (t) => t && String(t.status).toLowerCase() === "pending";
   const masterOn  = () => typeof settings !== "undefined" && settings && settings.reminders;
-
-  function reminderOf(task) {
-    if (!task) return null;
-    if (Number.isFinite(task.reminderAt) || task.reminderAdvance > 0) {
-      return { at: task.reminderAt || 0, advanceMin: task.reminderAdvance || 0 };
-    }
-    return null;
-  }
 
   function startEpoch(task) {
     if (!task || !task.date) return null;
@@ -55,6 +32,25 @@
     const [y, mo, da] = task.date.split("-").map(Number);
     return new Date(y, mo - 1, da, +m[1], +m[2], 0, 0).getTime();
   }
+
+  function reminderOf(task) {
+    if (!task) return null;
+    
+    // -1 means the user clicked "Clear" on a custom reminder. No bell, no alarm.
+    if (task.reminderAdvance === -1) return null;
+    
+    // Custom reminder (user typed a number or set a date)
+    if (Number.isFinite(task.reminderAt) || task.reminderAdvance > 0) {
+      return { at: task.reminderAt || 0, advanceMin: task.reminderAdvance || 0, isCustom: true };
+    }
+    
+    // Default reminder (fires exactly at start time, NO bell)
+    const s = startEpoch(task);
+    if (s) return { at: s, advanceMin: 0, isCustom: false };
+    
+    return null;
+  }
+
   function dueEpoch(task, rem) {
     if (!rem) return null;
     if (rem.at && !rem.advanceMin) return rem.at;
@@ -72,44 +68,38 @@
   async function unlockAudio() {
     if (unlocked) return true;
     const c = ctx(); if (!c) return false;
-    try { if (c.state === "suspended") await c.resume(); } catch {}
+    try { 
+      if (c.state === "suspended") await c.resume(); 
+      const buffer = c.createBuffer(1, 1, 22050);
+      const source = c.createBufferSource();
+      source.buffer = buffer;
+      source.connect(c.destination);
+      source.start(0);
+    } catch {}
     unlocked = c.state === "running";
     return unlocked;
   }
 
   function ring() {
     if (!prefs.sound) return;
-    
-    // If your app has its own playAlert, try it first
-    if (typeof playAlert === "function") { 
-      try { playAlert("reminder"); } catch {} 
-    }
+    if (typeof playAlert === "function") { try { playAlert("reminder"); } catch {} }
     
     const c = ctx(); 
     if (!c) return;
-    
-    // Force the audio context to wake up
-    if (c.state === "suspended") {
-      c.resume().catch(() => {});
-    }
-    
-    // Don't play if the browser still refuses
+    if (c.state === "suspended") { c.resume().catch(() => {}); }
     if (c.state !== "running") return;
 
     const t0 = c.currentTime + 0.05;
     const g = c.createGain();
-    
-    // Set to MAX volume (1.0) for the alarm
     g.gain.value = 1.0; 
     g.connect(c.destination);
 
-    // A loud, repeating 3-beep alarm using "square" waves
     const frequencies = [1000, 1200]; 
     for (let i = 0; i < 3; i++) { 
-      const startTime = t0 + (i * 0.4); // 0s, 0.4s, 0.8s
+      const startTime = t0 + (i * 0.4); 
       frequencies.forEach((freq, idx) => {
         const o = c.createOscillator();
-        o.type = "square"; // Square wave is very loud and piercing
+        o.type = "square"; 
         o.frequency.value = freq + (idx * 100); 
         
         const beepGain = c.createGain();
@@ -119,14 +109,13 @@
         
         o.connect(beepGain);
         beepGain.connect(g);
-        
         o.start(startTime);
         o.stop(startTime + 0.3);
       });
     }
   }
 
-  /* ---------- notifications ---------- */
+  /* ---------- Notifications ---------- */
   const notifOk = () => "Notification" in window;
   const perm    = () => notifOk() ? Notification.permission : "unsupported";
 
@@ -141,24 +130,24 @@
     if (Notification.permission !== "default") return Notification.permission;
     try { return await Notification.requestPermission(); } catch { return Notification.permission; }
   }
-  async function notify(task) {
+  async function notify(task, isLate) {
     if (!prefs.notifications) return;
     if (!masterOn()) return;
     if (perm() !== "granted") return;
     const opts = {
-      body: task.timeBlock ? "Scheduled " + task.timeBlock.slice(0, 5) : (task.isStat ? "Urgent" : "Task due"),
+      body: isLate ? "This task is now late." : (task.timeBlock ? "Scheduled " + task.timeBlock.slice(0, 5) : (task.isStat ? "Urgent" : "Task due")),
       tag: "tp-task-" + task.id, renotify: true,
       requireInteraction: !!task.isStat,
       data: { taskId: task.id, url: "./" },
     };
     const reg = await swReady();
     if (reg && reg.showNotification) {
-      try { await reg.showNotification("Reminder: " + task.title, opts); return; } catch {}
+      try { await reg.showNotification((isLate ? "Late: " : "Reminder: ") + task.title, opts); return; } catch {}
     }
-    try { new Notification("Reminder: " + task.title, opts); } catch {}
+    try { new Notification((isLate ? "Late: " : "Reminder: ") + task.title, opts); } catch {}
   }
 
-  /* ---------- timers ---------- */
+  /* ---------- Timers ---------- */
   function clearTimer(id) {
     const t = timers.get(id);
     if (t) { clearTimeout(t); timers.delete(id); }
@@ -172,7 +161,6 @@
     timers.set(task.id, setTimeout(() => fire(task.id), Math.min(delta, MAX_TIMER)));
   }
 
-  /* ---------- reconcile (idempotent) ---------- */
   function reconcile() {
     reconcileQueued = false;
     const list = tasks();
@@ -185,7 +173,9 @@
       const due = dueEpoch(t, rem);
       if (due == null) continue;
       const last = fired[t.id] || 0;
+      
       if (due <= nowMs()) {
+        // If the due time was within the last 2 hours, fire it now (even if late)
         if (last < due && nowMs() - due < GRACE_MS) fire(t.id);
         else if (last < due) { fired[t.id] = nowMs(); jset(FIRED_KEY, fired); }
         continue;
@@ -203,7 +193,6 @@
     Promise.resolve().then(reconcile);
   }
 
-  /* ---------- fire ---------- */
   function fire(taskId) {
     const task = byId(taskId);
     const rem  = reminderOf(task);
@@ -222,16 +211,16 @@
     jset(FIRED_KEY, fired);
     clearTimer(taskId);
 
+    const isLate = due < nowMs() - 60000; // More than 1 min past due = Late
     ring();
-    notify(task);
-    banner(task);
+    notify(task, isLate);
+    banner(task, isLate);
   }
 
-  /* ---------- banner ---------- */
   let bannerEl = null;
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 
-  function banner(task) {
+  function banner(task, isLate) {
     dismissBanner();
     const el = document.createElement("div");
     el.className = "tp-reminder-banner";
@@ -239,7 +228,7 @@
     el.innerHTML = `
       <div class="tp-reminder-body">
         <strong>${esc(task.title)}</strong>
-        <span>${task.timeBlock ? "Reminder · " + esc(task.timeBlock.slice(0, 5)) : "Reminder"}</span>
+        <span>${isLate ? "⚠️ Task is late!" : (task.timeBlock ? "Reminder · " + esc(task.timeBlock.slice(0, 5)) : "Reminder")}</span>
       </div>
       <div class="tp-reminder-actions">
         <button type="button" data-act="open">Open</button>
@@ -261,17 +250,15 @@
   }
   function dismissBanner() { if (bannerEl) { try { bannerEl.remove(); } catch {} bannerEl = null; } }
 
-  /* ---------- open a task (respects upgrade.js preview) ---------- */
   function openTaskFromReminder(id) {
     try {
       if (!byId(id)) return;
-      const note = document.querySelector(`.note[data-id="${CSS.escape(id)}"]`);
+      const note = document.querySelector(`.note[data-id="${CSS.escape(id)}"], .wk-card[data-id="${CSS.escape(id)}"]`);
       if (note) { note.click(); return; }
       if (typeof openEditor === "function") openEditor(id);
     } catch {}
   }
 
-  /* ---------- public API ---------- */
   const Reminders = {
     set(taskId, opts) {
       const task = byId(taskId);
@@ -286,7 +273,7 @@
       } catch { return false; }
     },
     clear(taskId) {
-      try { T()?.updateTask(taskId, { reminderAt: null, reminderAdvance: 0 }); } catch {}
+      try { T()?.updateTask(taskId, { reminderAt: null, reminderAdvance: -1 }); } catch {}
       delete fired[taskId]; jset(FIRED_KEY, fired);
       clearTimer(taskId);
     },
@@ -310,7 +297,6 @@
   };
   window.TaskPulseReminders = Reminders;
 
-  /* ---------- SW message → open task ---------- */
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("message", (ev) => {
       const d = ev.data;
@@ -319,13 +305,11 @@
     });
   }
 
-  /* ---------- cross-tab sync ---------- */
   window.addEventListener("storage", (e) => {
     if (e.key === FIRED_KEY) { fired = jget(FIRED_KEY, {}); }
     if (e.key === PREFS_KEY) { prefs = Object.assign(prefs, jget(PREFS_KEY, {})); queueReconcile(); }
   });
 
-  /* ---------- CSS ---------- */
   if (!document.getElementById("tp-rem-css")) {
     const s = document.createElement("style");
     s.id = "tp-rem-css";
@@ -344,7 +328,6 @@
     document.head.appendChild(s);
   }
 
-  /* ---------- boot ---------- */
   function boot() {
     const s = T();
     if (!s || typeof s.onChange !== "function") { setTimeout(boot, 300); return; }

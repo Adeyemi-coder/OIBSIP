@@ -236,11 +236,15 @@ class TaskStore {
       originDate: parseDateKey(raw.originDate) ? raw.originDate : date,
       posX: typeof raw.posX === "number" ? raw.posX : null,
       posY: typeof raw.posY === "number" ? raw.posY : null,
-      // ─── NEW: reminder fields ────────────────────────────────────────
-      // reminderAt: epoch ms of the reminder moment (null = no reminder)
-      // reminderAdvance: minutes before task start (0 = at start; only used when reminderAt is null)
+      
+      // ─── REMINDER FIELDS ────────────────────────────────────────
+      // reminderAt: epoch ms of the reminder moment (null = no custom reminder)
       reminderAt: Number.isFinite(raw.reminderAt) && raw.reminderAt > 0 ? Math.round(raw.reminderAt) : null,
-      reminderAdvance: Number.isInteger(raw.reminderAdvance) && raw.reminderAdvance >= 0 && raw.reminderAdvance <= 1440 ? raw.reminderAdvance : 0,
+      // reminderAdvance: 
+      //   -1 = explicitly cleared by user (no bell, fallback to default at start time)
+      //    0 = default (no bell, fires at task start time)
+      //   >0 = custom minutes before (shows bell, fires early)
+      reminderAdvance: Number.isInteger(raw.reminderAdvance) && raw.reminderAdvance >= -1 && raw.reminderAdvance <= 1440 ? raw.reminderAdvance : 0,
     };
   }
 
