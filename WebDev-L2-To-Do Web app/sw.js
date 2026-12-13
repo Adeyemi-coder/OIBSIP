@@ -1,13 +1,14 @@
 /* TaskPulse service worker: offline app shell.
    Bump VERSION whenever you change any app file so everyone gets the update. */
-const VERSION = "v10";
+const VERSION = "v12";
 const SHELL = `taskpulse-shell-${VERSION}`;
 const FONTS = "taskpulse-fonts";
 
 const ASSETS = [
   "./", "./index.html", "./manifest.json", "./favicon.ico",
-  "./style.css", "./upgrade.css", "./extras.css", "./pwa.css", "./sound.css", "./voice-ken.css",
+  "./style.css", "./upgrade.css", "./extras.css", "./pwa.css", "./sound.css",
   "./store.js", "./app.js", "./upgrade.js", "./extras.js", "./pwa.js", "./focus-sound.js", "./voice-ken.js",
+  "./mobile.css", "./mobile.js", "./polish-ui.css", "./polish-ui.js",
   // ─── NEW: reminder engine + its UI (must be precached so offline works) ───
   "./reminders.js", "./reminders-ui.js",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png",

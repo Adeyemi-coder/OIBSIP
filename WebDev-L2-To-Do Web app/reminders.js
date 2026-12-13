@@ -84,14 +84,19 @@
     if (!prefs.sound) return;
     if (typeof playAlert === "function") { try { playAlert("reminder"); } catch {} }
     
-    const c = ctx(); 
+    try { if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 250]); } catch {}
+
+    const c = ctx();
     if (!c) return;
     if (c.state === "suspended") { c.resume().catch(() => {}); }
     if (c.state !== "running") return;
 
     const t0 = c.currentTime + 0.05;
     const g = c.createGain();
-    g.gain.value = 1.0; 
+    // Two square waves are summed per beep, so halve it to avoid clipping at 100%.
+    // (The volume slider was saved but never applied before.)
+    const vol = Math.min(1, Math.max(0, Number(prefs.volume)));
+    g.gain.value = (Number.isFinite(vol) ? vol : 0.8) * 0.5;
     g.connect(c.destination);
 
     const frequencies = [1000, 1200]; 
@@ -119,10 +124,22 @@
   const notifOk = () => "Notification" in window;
   const perm    = () => notifOk() ? Notification.permission : "unsupported";
 
+  // `serviceWorker.ready` NEVER resolves when no worker is registered (file://, failed
+  // registration, SW disabled). Awaiting it bare froze every notification, so we only
+  // wait if a registration exists, and never for more than 2 seconds.
   async function swReady() {
     if (swReg) return swReg;
     if (!("serviceWorker" in navigator)) return null;
-    try { swReg = await navigator.serviceWorker.ready; } catch { swReg = null; }
+    try {
+      const existing = navigator.serviceWorker.getRegistration
+        ? await navigator.serviceWorker.getRegistration() : null;
+      const ready = navigator.serviceWorker.ready;
+      const reg = await Promise.race([
+        ready,
+        new Promise((res) => setTimeout(() => res(existing || null), existing ? 2000 : 150)),
+      ]);
+      swReg = reg || null;
+    } catch { swReg = null; }
     return swReg;
   }
   async function requestPermission() {
@@ -130,15 +147,18 @@
     if (Notification.permission !== "default") return Notification.permission;
     try { return await Notification.requestPermission(); } catch { return Notification.permission; }
   }
-  async function notify(task, isLate) {
-    if (!prefs.notifications) return;
-    if (!masterOn()) return;
+  async function notify(task, isLate, force) {
+    if (!force) {
+      if (!prefs.notifications) return;
+      if (!masterOn()) return;
+    }
     if (perm() !== "granted") return;
     const opts = {
       body: isLate ? "This task is now late." : (task.timeBlock ? "Scheduled " + task.timeBlock.slice(0, 5) : (task.isStat ? "Urgent" : "Task due")),
       tag: "tp-task-" + task.id, renotify: true,
       requireInteraction: !!task.isStat,
       data: { taskId: task.id, url: "./" },
+      icon: "./icons/icon-192.png", badge: "./icons/favicon-48.png",
     };
     const reg = await swReady();
     if (reg && reg.showNotification) {
@@ -220,7 +240,7 @@
   let bannerEl = null;
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 
-  function banner(task, isLate) {
+  function banner(task, isLate, isTest) {
     dismissBanner();
     const el = document.createElement("div");
     el.className = "tp-reminder-banner";
@@ -236,11 +256,14 @@
         <button type="button" data-act="snooze">+10m</button>
         <button type="button" data-act="close" aria-label="Dismiss">×</button>
       </div>`;
-    el.querySelector('[data-act="open"]').onclick   = () => { openTaskFromReminder(task.id); dismissBanner(); };
-    el.querySelector('[data-act="done"]').onclick   = () => { try { if (typeof toggleTask === "function") toggleTask(task.id); } catch {} dismissBanner(); };
-    el.querySelector('[data-act="snooze"]').onclick = () => {
-      const base = dueEpoch(task, reminderOf(task)) || nowMs();
-      Reminders.set(task.id, { at: base + 60000, advanceMin: 0 });
+    if (isTest) el.querySelectorAll('[data-act="open"],[data-act="done"],[data-act="snooze"]').forEach((b) => b.remove());
+    const openBtn = el.querySelector('[data-act="open"]'), doneBtn = el.querySelector('[data-act="done"]'), snoozeBtn = el.querySelector('[data-act="snooze"]');
+    if (openBtn) openBtn.onclick = () => { openTaskFromReminder(task.id); dismissBanner(); };
+    if (doneBtn) doneBtn.onclick = () => { try { if (typeof toggleTask === "function") toggleTask(task.id); } catch {} dismissBanner(); };
+    if (snoozeBtn) snoozeBtn.onclick = () => {
+      // The button says +10m: snooze from NOW, not from the original due time
+      // (the old code added only 60 000 ms = 1 minute to the due time).
+      Reminders.set(task.id, { at: nowMs() + 10 * 60000, advanceMin: 0 });
       dismissBanner();
     };
     el.querySelector('[data-act="close"]').onclick  = dismissBanner;
@@ -289,8 +312,36 @@
       if (reg && reg.showNotification) {
         try { await reg.showNotification("TaskPulse test", { body: "Notifications are working.", tag: "tp-test" }); return "granted"; } catch {}
       }
-      try { new Notification("TaskPulse test", { body: "Notifications are working.", tag: "tp-test" }); } catch {}
-      return "granted";
+      try { new Notification("TaskPulse test", { body: "Notifications are working.", tag: "tp-test" }); return "granted"; } catch {}
+      return "failed"; // permission is fine but the browser refused to show it
+    },
+    /** End-to-end check: after `sec` seconds rings, notifies and shows the banner, ignoring the master switch. */
+    testFire(sec = 10) {
+      const task = { id: "tp-test-task", title: "Test reminder", timeBlock: "", isStat: false };
+      setTimeout(() => { ring(); notify(task, false, true); banner(task, false, true); }, Math.max(1, sec) * 1000);
+      return sec;
+    },
+    /** Run TaskPulseReminders.diagnose() in the console to see exactly why a reminder is or isn't firing. */
+    async diagnose() {
+      const reg = await swReady();
+      const now = nowMs();
+      const rows = tasks().filter((t) => isPending(t)).map((t) => {
+        const rem = reminderOf(t); const due = dueEpoch(t, rem);
+        return {
+          title: t.title, date: t.date, time: t.timeBlock || "(none)",
+          custom: !!(rem && rem.isCustom),
+          due: due ? new Date(due).toLocaleString() : "NEVER (needs a start time or exact reminder time)",
+          inMin: due ? Math.round((due - now) / 60000) : null,
+          armed: timers.has(t.id), alreadyFired: (fired[t.id] || 0) >= (due || Infinity),
+        };
+      });
+      const info = {
+        masterSwitch: !!masterOn(), notificationPermission: perm(), serviceWorker: !!reg,
+        audio: audioCtx ? audioCtx.state : "not created yet (click/tap the page once)",
+        secureContext: window.isSecureContext, origin: location.origin, prefs,
+      };
+      console.log("TaskPulse reminders:", info); console.table(rows);
+      return { info, rows };
     },
     unlockAudio, reconcile, openTaskFromReminder,
     _state() { return { fired, prefs, perm: perm(), swReady: !!swReg, armed: [...timers.keys()] }; },
@@ -324,6 +375,7 @@
 .tp-reminder-actions button{border:0;border-radius:8px;padding:6px 10px;font-weight:700;cursor:pointer;
   background:color-mix(in srgb,var(--accent,#60a5fa) 22%,transparent);color:inherit;font-size:.8rem}
 .tp-reminder-actions button[data-act="close"]{background:transparent;font-size:1.1rem;padding:2px 8px}
+@media(max-width:760px){.tp-reminder-banner{bottom:calc(88px + env(safe-area-inset-bottom,0px))}}
 @media print{.tp-reminder-banner{display:none}}`;
     document.head.appendChild(s);
   }
@@ -338,9 +390,10 @@
         clearTimer(ev.task.id);
         delete fired[ev.task.id]; jset(FIRED_KEY, fired);
       }
-      if ((ev.type === "update" || ev.type === "add") && ev.task && ev.task.id) {
-        delete fired[ev.task.id]; jset(FIRED_KEY, fired);
-      }
+      // NOTE: we deliberately do NOT clear `fired` on every update. Editing a note,
+      // ticking a checklist item or dragging a card is an "update", and clearing the
+      // record there made an already-fired reminder ring again. Rescheduling is handled
+      // by reconcile(): a new, later due time is greater than the stored fired time.
       if (ev.type === "save-error" && typeof toast === "function") {
         try { toast("Couldn't save tasks — storage may be full.", { tone: "alert" }); } catch {}
       }
@@ -349,6 +402,9 @@
 
     swReady().then(reconcile);
     reconcile();
+    // Safety net: timers are throttled or skipped when the laptop sleeps or the tab is
+    // backgrounded, so also re-check every 20 s (cheap; fire() de-duplicates).
+    setInterval(queueReconcile, 20000);
 
     document.addEventListener("visibilitychange", () => { if (!document.hidden) queueReconcile(); });
     window.addEventListener("focus", queueReconcile);

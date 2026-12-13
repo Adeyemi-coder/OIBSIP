@@ -67,6 +67,7 @@
       <div class="data-actions">
         <button type="button" class="btn btn-glass btn-sm" id="rem-test-notif">Test notification</button>
         <button type="button" class="btn btn-glass btn-sm" id="rem-test-sound">Test sound</button>
+        <button type="button" class="btn btn-glass btn-sm" id="rem-test-full">Test full reminder (10s)</button>
       </div>`;
     form.append(sec);
 
@@ -97,7 +98,18 @@
       const result = await R.testNotification();
       if (result === "granted")      toastSafe("Test notification sent.");
       else if (result === "denied")  toastSafe("Permission was denied.");
+      else if (result === "failed")  toastSafe("Allowed, but the browser refused to show it. Open the site over https or localhost.");
       else                            toastSafe("Notification permission: " + result);
+      refreshSettingsSection();
+    });
+
+    // End-to-end: alarm + notification + banner after 10 s, even if the master switch is off.
+    $("rem-test-full").addEventListener("click", async () => {
+      const R = window.TaskPulseReminders;
+      await R.unlockAudio();
+      if (R.perm() === "default") await R.requestPermission();
+      R.testFire(10);
+      toastSafe("Test reminder in 10 seconds. Switch to another tab to test the pop-up.");
       refreshSettingsSection();
     });
 
@@ -163,9 +175,20 @@
       const n = parseInt(minInput.value, 10);
       if (!isFinite(n) || n < 0) { toastSafe("Enter minutes ≥ 0."); return; }
       atInput.value = "";
+      if (n === 0) {
+        // 0 min before == the default reminder at start time, so no custom reminder to store.
+        window.TaskPulseReminders.clear(currentId);
+        window.TaskPulseReminders.set(currentId, { advanceMin: 0 });
+        updateCardBadge(currentId);
+        toastSafe("Reminder at task start (default).");
+        return;
+      }
       if (window.TaskPulseReminders.set(currentId, { advanceMin: n })) {
         updateCardBadge(currentId);
-        toastSafe(n === 0 ? "Reminder set at task start." : `Reminder set ${n} min before.`);
+        let hasTime = true;
+        try { const t = store.getTask(currentId); hasTime = !!(t && t.timeBlock); } catch {}
+        toastSafe(hasTime ? `Reminder set ${n} min before.`
+                          : `Saved, but this task has no start time yet, so ${n} min before has nothing to count from. Add a time, or use "Exact time".`);
       }
     });
 
@@ -189,19 +212,31 @@
       toastSafe("Custom reminder cleared. (Default at start time is still active).");
     });
 
+    function fillFromTask(id) {
+      try {
+        const task = id && store && store.getTask ? store.getTask(id) : null;
+        if (!task) { minInput.value = ""; atInput.value = ""; return; }
+        minInput.value = task.reminderAdvance > 0 ? String(task.reminderAdvance) : "";
+        atInput.value  = task.reminderAt ? toLocalDT(task.reminderAt) : "";
+      } catch {}
+    }
+
+    // Fallback: if openEditor isn't a window property (const/arrow/module scope) the wrapper
+    // below never installs and currentId stays null, so every reminder field silently did nothing.
+    // Track the clicked card instead.
+    document.addEventListener("click", (e) => {
+      const card = e.target.closest && e.target.closest(".note[data-id], .wk-card[data-id]");
+      if (!card) return;
+      currentId = card.dataset.id;
+      setTimeout(() => fillFromTask(currentId), 0);
+    }, true);
+
     if (typeof window.openEditor === "function" && !window.openEditor.__tpRemWrap) {
       const orig = window.openEditor;
       const wrapped = function (id) {
         currentId = id;
         const result = orig.apply(this, arguments);
-        try {
-          const task = window.TaskPulseReminders && store && store.getTask ? store.getTask(id) : null;
-          if (!task) { minInput.value = ""; atInput.value = ""; }
-          else {
-            minInput.value = task.reminderAdvance > 0 ? String(task.reminderAdvance) : (task.reminderAdvance === 0 ? "" : "");
-            atInput.value  = task.reminderAt ? toLocalDT(task.reminderAt) : "";
-          }
-        } catch {}
+        fillFromTask(id);
         return result;
       };
       wrapped.__tpRemWrap = true;
@@ -269,14 +304,16 @@
       }
     } catch {}
 
+    // Only remove the leaf phone/ntfy <section>. The old version also matched every wrapper
+    // <div>, and a wrapper's textContent includes the ntfy text, so it could delete the whole
+    // settings form (including the new Reminders section).
     const form = document.querySelector("#settings-dialog .settings-form");
     if (form) {
-      Array.from(form.querySelectorAll(".settings-section, section, div")).forEach((el) => {
-        if (el.textContent.includes("Send reminders to my phone") || 
-            el.textContent.includes("Install the free ntfy app") ||
-            el.textContent.includes("Subscribe to the topic")) {
-          el.remove();
-        }
+      const phrases = ["Send reminders to my phone", "Install the free ntfy app", "Subscribe to the topic"];
+      Array.from(form.querySelectorAll(".settings-section, section")).forEach((el) => {
+        if (el.id === "reminders-settings" || el.querySelector("#reminders-settings")) return;
+        if (el.querySelector(".settings-section, section")) return; // not a leaf
+        if (phrases.some((p) => el.textContent.includes(p))) el.remove();
       });
     }
   }

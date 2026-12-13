@@ -9,6 +9,9 @@
 (() => {
   "use strict";
 
+  // 1. PREVENT DOUBLE-LOADING
+  if (window.taskpulseStreak) return;
+
   const header = document.querySelector(".date-nav");
   if (!header) return;
 
@@ -36,11 +39,18 @@
 
   /** Days you finished tasks on before this feature existed count too. */
   function backfill() {
+    // 2. PERFORMANCE FIX: Use a Set for O(1) lookups instead of Array.includes in a loop
+    const doneSet = new Set(data.done);
     let added = false;
+    
     for (const t of store.getTasks()) {
       if (!t.completedAt) continue;
       const key = toDateKey(new Date(t.completedAt));
-      if (!data.done.includes(key)) { data.done.push(key); added = true; }
+      if (!doneSet.has(key)) { 
+        data.done.push(key); 
+        doneSet.add(key); // keep the set updated
+        added = true; 
+      }
     }
     if (added) save();
   }
@@ -99,10 +109,14 @@
   }
 
   /* ---------- Confetti ---------- */
-  const canvas = document.createElement("canvas");
-  canvas.id = "confetti-layer";
-  canvas.setAttribute("aria-hidden", "true");
-  document.body.append(canvas);
+  let canvas = document.getElementById("confetti-layer");
+  if (!canvas) {
+    canvas = document.createElement("canvas");
+    canvas.id = "confetti-layer";
+    canvas.setAttribute("aria-hidden", "true");
+    document.body.append(canvas);
+  }
+  
   const ctx = canvas.getContext ? canvas.getContext("2d") : null;
   let parts = [], raf = 0, last = 0, W = 0, H = 0, dpr = 1;
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -216,8 +230,15 @@
     lastPending = s.pending;
     lastKey = state.viewDate;
   }
-  const baseRenderAll = window.renderAll;
-  window.renderAll = function () { baseRenderAll(); checkCleared(); };
+
+  // 3. RENDERALL SAFE WRAPPER
+  if (typeof window.renderAll === "function") {
+    const baseRenderAll = window.renderAll;
+    window.renderAll = function () { 
+      baseRenderAll(); 
+      checkCleared(); 
+    };
+  }
 
   /* ---------- Details dialog ---------- */
   const dlg = document.createElement("dialog");
